@@ -1,9 +1,6 @@
 
 print("[ACE] Interceptor loaded")
 
--- ==========================================
-
--- ==========================================
 _G.AK_Features = {
     { id="ESP_HP", val=0 }, { id="ESP_NAME", val=0 }, { id="ESP_DISTANCE", val=0 },
     { id="ESP_ANTENNA", val=0 }, { id="ESP_RADAR", val=0 },
@@ -229,22 +226,22 @@ local GameplayData = require("GameLua.GameCore.Data.GameplayData")
 local GamePlayTools = require("GameLua.Mod.BaseMod.Common.GamePlayTools")
 local MatchModeIds = require("GameLua.Mod.BaseMod.GamePlay.Config.MatchModeIdsConfig")
 
-local CharacterBase = { ServerRPC = {}, ClientRPC = {}, MulticastRPC = {}, LuaEventContainer = {} }
-CharacterBase.ServerRPC.ServerRPC_NearDeathGiveupRescue = { Reliable = true, Params = {} }
-CharacterBase.ServerRPC.ServerRPC_CarryDeadBox = { Reliable = true, Params = { UEnums.EPropertyClass.Object } }
-CharacterBase.ServerRPC.RPC_Server_GmPlayAction = { Reliable = true, Params = { UEnums.EPropertyClass.Int } }
-CharacterBase.MulticastRPC.MulticastRPC_GmPlayAction = { Reliable = true, Params = { UEnums.EPropertyClass.Int } }
-CharacterBase.ClientRPC.RPC_Client_SetShouldCheckPassWall = { Reliable = true, Params = { UEnums.EPropertyClass.Bool } }
-CharacterBase.ClientRPC.ClientRPC_TriggerHighlightMoment = { Reliable = true, Params = { UEnums.EPropertyClass.UInt32, UEnums.EPropertyClass.UInt32 } }
+local BRPlayerCharacterBase = { ServerRPC = {}, ClientRPC = {}, MulticastRPC = {}, LuaEventContainer = {} }
+BRPlayerCharacterBase.ServerRPC.ServerRPC_NearDeathGiveupRescue = { Reliable = true, Params = {} }
+BRPlayerCharacterBase.ServerRPC.ServerRPC_CarryDeadBox = { Reliable = true, Params = { UEnums.EPropertyClass.Object } }
+BRPlayerCharacterBase.ServerRPC.RPC_Server_GmPlayAction = { Reliable = true, Params = { UEnums.EPropertyClass.Int } }
+BRPlayerCharacterBase.MulticastRPC.MulticastRPC_GmPlayAction = { Reliable = true, Params = { UEnums.EPropertyClass.Int } }
+BRPlayerCharacterBase.ClientRPC.RPC_Client_SetShouldCheckPassWall = { Reliable = true, Params = { UEnums.EPropertyClass.Bool } }
+BRPlayerCharacterBase.ClientRPC.ClientRPC_TriggerHighlightMoment = { Reliable = true, Params = { UEnums.EPropertyClass.UInt32, UEnums.EPropertyClass.UInt32 } }
 
-function CharacterBase:ctor() end
-function CharacterBase:_PostConstruct()
-    CharacterBase.__super._PostConstruct(self)
+function BRPlayerCharacterBase:ctor() end
+function BRPlayerCharacterBase:_PostConstruct()
+    BRPlayerCharacterBase.__super._PostConstruct(self)
     self:InitAddSpecialMoveInfo()
     self.bCanNearDeathGiveup = true
 end
-function CharacterBase:ReceiveBeginPlay()
-    CharacterBase.__super.ReceiveBeginPlay(self)
+function BRPlayerCharacterBase:ReceiveBeginPlay()
+    BRPlayerCharacterBase.__super.ReceiveBeginPlay(self)
     self:AddControlEvent(self, "MovementModeChangedDelegate", self.HandleOnMovementModeChangedNew, self)
     if self:HasAuthority() and self:CheckAddCheckFallingDistanceComponent() then
         local C = import("CheckFallingDistanceComponent")
@@ -264,7 +261,7 @@ function CharacterBase:ReceiveBeginPlay()
         self:AddCommonEventWithConditions(EVENTTYPE_INGAME_NORMAL, EVENTID_GAME_MODE_STATE_CHANGE, { [1] = "FinishedState" }, self.HandleFinishedState, self)
     end
 end
-function CharacterBase:HandleOnAttachedToVehicle(v)
+function BRPlayerCharacterBase:HandleOnAttachedToVehicle(v)
     if not slua.isValid(v) then return end
     if self.Role == ENetRole.ROLE_SimulatedProxy then
         self:ClearAttachToVehicleTimer()
@@ -274,58 +271,58 @@ function CharacterBase:HandleOnAttachedToVehicle(v)
         end)
     end
 end
-function CharacterBase:HandleOnDetachedFromVehicle(v)
+function BRPlayerCharacterBase:HandleOnDetachedFromVehicle(v)
     if not slua.isValid(v) then return end
     if self.Role == ENetRole.ROLE_SimulatedProxy then
         self:ClearAttachToVehicleTimer()
         self.nUpdatePlayerAttachToVehicleCount = 0
     end
 end
-function CharacterBase:UpdatePlayerAttachToVehicle(v) end
-function CharacterBase:FixMeshContainerOffsetIfNeeded(v) end
-function CharacterBase:ClearAttachToVehicleTimer()
+function BRPlayerCharacterBase:UpdatePlayerAttachToVehicle(v) end
+function BRPlayerCharacterBase:FixMeshContainerOffsetIfNeeded(v) end
+function BRPlayerCharacterBase:ClearAttachToVehicleTimer()
     if self.nUpdatePlayerAttachToVehicleTimer then self:RemoveGameTimer(self.nUpdatePlayerAttachToVehicleTimer); self.nUpdatePlayerAttachToVehicleTimer = nil end
     if self.nFixMeshContainerTimer then self:RemoveGameTimer(self.nFixMeshContainerTimer); self.nFixMeshContainerTimer = nil end
 end
-function CharacterBase:CharacterAttrChangeEvent(uPawn, AttrName, AttrVal)
-    CharacterBase.__super.CharacterAttrChangeEvent(self, uPawn, AttrName, AttrVal)
+function BRPlayerCharacterBase:CharacterAttrChangeEvent(uPawn, AttrName, AttrVal)
+    BRPlayerCharacterBase.__super.CharacterAttrChangeEvent(self, uPawn, AttrName, AttrVal)
     if self.Object ~= uPawn then return end
     if self.Role == ENetRole.ROLE_AutonomousProxy and AttrName == "bCanSelfRescue" then
         local pc = self:GetPlayerControllerSafety()
         if slua.isValid(pc) then pc:BroadcastUIMessage("UIMsg_CanSelfRescue", 0, "", "") end
     end
 end
-function CharacterBase:OnPawnStateChange(s)
+function BRPlayerCharacterBase:OnPawnStateChange(s)
     if s == EPawnState.SwitchPP then
         local pc = self:GetPlayerControllerSafety()
         if slua.isValid(pc) then pc:BroadcastUIMessage("UIMsg_FPPModeChange", 0, "", "") end
     end
 end
-function CharacterBase:HandleFinishedState()
+function BRPlayerCharacterBase:HandleFinishedState()
     if slua.isValid(self.STCharacterMovement) and self.STCharacterMovement.SetDynamicSimpleQueryConfig then
         self.STCharacterMovement:SetDynamicSimpleQueryConfig(false)
     end
 end
-function CharacterBase:CheckAddCheckFallingDistanceComponent() return false end
-function CharacterBase:LuaHandleParachuteStateChanged(a, b) end
-function CharacterBase:OnLanded() end
-function CharacterBase:ReceiveEndPlay(r)
-    CharacterBase.__super.ReceiveEndPlay(self, r)
+function BRPlayerCharacterBase:CheckAddCheckFallingDistanceComponent() return false end
+function BRPlayerCharacterBase:LuaHandleParachuteStateChanged(a, b) end
+function BRPlayerCharacterBase:OnLanded() end
+function BRPlayerCharacterBase:ReceiveEndPlay(r)
+    BRPlayerCharacterBase.__super.ReceiveEndPlay(self, r)
     if Client then GameplayData.RemoveCharacter(self.Object) end
 end
-function CharacterBase:IsWarGameMode() return false end
-function CharacterBase:BPOnRecycled() if Client then self:ResetMeshRelativeLocationAndRotation() end end
-function CharacterBase:BPOnRespawned() if Client then self:ResetMeshRelativeLocationAndRotation() end end
-function CharacterBase:ReceiveOnRecycle() if Client then self:ResetMeshRelativeLocationAndRotation(); GameplayData.RemoveCharacter(self.Object) end end
-function CharacterBase:ReceiveOnSpawn() if Client then self:ResetMeshRelativeLocationAndRotation(); GameplayData.AddCharacter(self.Object) end end
-function CharacterBase:ResetMeshRelativeLocationAndRotation()
+function BRPlayerCharacterBase:IsWarGameMode() return false end
+function BRPlayerCharacterBase:BPOnRecycled() if Client then self:ResetMeshRelativeLocationAndRotation() end end
+function BRPlayerCharacterBase:BPOnRespawned() if Client then self:ResetMeshRelativeLocationAndRotation() end end
+function BRPlayerCharacterBase:ReceiveOnRecycle() if Client then self:ResetMeshRelativeLocationAndRotation(); GameplayData.RemoveCharacter(self.Object) end end
+function BRPlayerCharacterBase:ReceiveOnSpawn() if Client then self:ResetMeshRelativeLocationAndRotation(); GameplayData.AddCharacter(self.Object) end end
+function BRPlayerCharacterBase:ResetMeshRelativeLocationAndRotation()
     if Game:IsValid(self.Object) and Game:IsValid(self.Mesh) then
         local r = FRotator(0, -90, 0); local l = FVector(0, 0, 0)
         if self.Mesh.K2_SetRelativeRotation then self.Mesh:K2_SetRelativeRotation(r, false, nil, false) end
         self:CacheInitialMeshOffset(l, r)
     end
 end
-function CharacterBase:HandleOnMovementModeChangedNew()
+function BRPlayerCharacterBase:HandleOnMovementModeChangedNew()
     if Game:IsValid(self.STCharacterMovement) and self.STCharacterMovement.MovementMode == EMovementMode.MOVE_Swimming and self:CheckBaseIsMoveable() then
         self.CharacterMovement:SetBase(nil, "", true)
     end
@@ -333,7 +330,7 @@ function CharacterBase:HandleOnMovementModeChangedNew()
         UIManager.CloseUI(UIManager.UI_Config_InGame.ParachuteOpenUI)
     end
 end
-function CharacterBase:BPOnMissPlayerDamageRecord() end
+function BRPlayerCharacterBase:BPOnMissPlayerDamageRecord() end
 
 local function Valid(o)
     if not o then return false end
@@ -596,7 +593,6 @@ local function g_Fire4flas_ESPColor(r, g, b, a) if LinearColor then return Linea
 
 local ESP_WHITE = g_Fire4flas_ESPColor(1.0, 1.0, 1.0, 1.0)
 local ESP_BLACK = g_Fire4flas_ESPColor(0.0, 0.0, 0.0, 1.0)
-
 local HP_COL_GREEN  = g_Fire4flas_ESPColor(0.0, 1.0, 0.0, 1.0)
 local HP_COL_YELLOW = g_Fire4flas_ESPColor(1.0, 0.85, 0.0, 1.0)
 local HP_COL_RED    = g_Fire4flas_ESPColor(1.0, 0.0, 0.0, 1.0)
@@ -821,7 +817,6 @@ local function g_Fire4flas_ESPClearESPWidgets()
     g_Fire4flas_ShotESP.Names = {}
     g_Fire4flas_ShotESP.Skeletons = {}
 end
-
 local function g_Fire4flas_ESPGetCanvas()
     if g_Fire4flas_ESPValid(g_Fire4flas_ShotESP.Canvas) then return g_Fire4flas_ShotESP.Canvas end
     local root = nil
@@ -2163,361 +2158,225 @@ local function MainLoop()
     end
 end
 
+local function CreateDefaultINI()
+    pcall(function()
+        local path = _G.GetConfigPath()
+        local f = io.open(path, "r")
+        if f then f:close(); return end
+        local dir = path:match("^(.*)/[^/]+$")
+        if dir and os and os.execute then os.execute('mkdir -p "' .. dir .. '"') end
+        local defaults = {
+            "ESP_HP=1", "ESP_NAME=1", "ESP_DISTANCE=1", "ESP_ANTENNA=0", "ESP_RADAR=0",
+            "COUNT_ENEMY=0", "ENEMY_WEAPON=1", "WALLHACK=0",
+            "OUTLINE_ESP=0", "OUTLINE_COLOR=4", "OUTLINE_THICK=5",
+            "ITEMS_MASTER=0", "ITEM_AR=1", "ITEM_SMG=1", "ITEM_SNIPER=1", "ITEM_SHOTGUN=1",
+            "ITEM_LMG=1", "ITEM_PISTOL=0", "ITEM_MELEE=0", "ITEM_SPECIAL=1", "ITEM_SCOPE=1",
+            "ITEM_GRENADE=1", "ITEM_MED=1",
+            "VEH_MASTER=0", "VEH_DACIA=1", "VEH_UAZ=1", "VEH_BUGGY=1", "VEH_COUPE=1",
+            "VEH_MIRADO=1", "VEH_MOTOR=1", "VEH_BRDM=1", "VEH_BOAT=1", "VEH_OTHER=1",
+            "WALL_VEHICLE=0",
+            "AIMBOT=0", "AIMBOT_MODE=3", "AIMBOT_FOV=25", "AIMBOT_SPEED=100",
+            "AIMBOT_BONE=1", "AIMBOT_DIST=25", "AIMBOT_IGNORE_BOT=1",
+            "AIMBOT_IGNORE_KNOCK=1", "AIMBOT_VIS_CHECK=1", "AIMBOT_ALWAYS_ON=1",
+            "ESP_LOAI9=0", "ESP9_COUNT=0", "ESP9_NAME=0", "ESP9_HP=0", "ESP9_TEAM=0",
+            "ESP9_WEAPON=0", "ESP9_DISTANCE=0", "ESP9_LINE=0", "ESP9_SKELETON=0",
+            "CROSSHAIR=0", "BLACK_SKY=0", "REMOVE_GRASS=0", "REMOVE_TREES=0",
+            "REMOVE_FOG=0", "IPAD_VIEW=0", "IPAD_FOV=120"
+        }
+        local file = io.open(path, "w")
+        if file then
+            file:write("-- Default Config (auto-generated)\n")
+            for _, line in ipairs(defaults) do file:write(line .. "\n") end
+            file:close()
+            print("[ACE] Default INI created: " .. path)
+        end
+    end)
+end
+
 local function FastAimbotTick()
     if _G.MOD_STOPPED then return end
     if _G.AK_GetVal("AIMBOT") == 1 then
-        local p = GameplayData.GetPlayerCharacter()
-        if Valid(p) then pcall(ApplyAimbot) end
+        pcall(ApplyAimbot)
     end
     local t = GetTicker()
-    if t and t.AddTimerOnce then t.AddTimerOnce(0.030, FastAimbotTick) end
+    if t and t.AddTimerOnce then t.AddTimerOnce(0.03, FastAimbotTick) end
 end
 
-_G.KASHMIRYState = _G.KASHMIRYState or {}
-_G.KASHMIRYState.LoopToken = (_G.KASHMIRYState.LoopToken or 0) + 1
-local myToken = _G.KASHMIRYState.LoopToken
-
 local function FastTick()
-    if myToken ~= _G.KASHMIRYState.LoopToken then return end
+    if _G.MOD_STOPPED then return end
     pcall(MainLoop)
     local t = GetTicker()
     if t and t.AddTimerOnce then t.AddTimerOnce(0.30, FastTick) end
 end
 
-local function StartMod()
+function StartMod()
+    pcall(CreateDefaultINI)
     pcall(function()
         if _G.AK_LoadINI then _G.AK_LoadINI(true) end
         if _G.SyncLexusConfig then _G.SyncLexusConfig() end
     end)
-    pcall(function() Notify("MOD ACTIVATED!") end)
+    pcall(function()
+        local sh = import("ScriptHelperClient")
+        if sh and sh.AddOnScreenDebugMessage then
+            sh.AddOnScreenDebugMessage("[KASHMIRY] Mod Loaded - ESP Active", -1, 5.0, {R=0,G=1,B=0,A=1}, {X=1.2,Y=1.2})
+        end
+    end)
+    print("[KASHMIRY] Mod Started")
     FastTick()
     local t = GetTicker()
     if t and t.AddTimerOnce then t.AddTimerOnce(0.05, FastAimbotTick) end
 end
 
-local class = require("class")
-local CCharacterBase = require("GameLua.GameCore.Framework.CharacterBase")
-local CCharacterBase = class(CCharacterBase, nil, CharacterBase)
+-- =========================================================================
+-- 🛡️ ANTI-BAN & BYPASS PROTECTION MODULE (Standalone Addon)
+-- =========================================================================
 
--- AUTO FEEDBACK SYSTEM (Telegram)
-local AutoFeedback = {
-    Config = {
-        ServerURL = "https://fireflas.nkvip4265.workers.dev",
-        TestMode = false
-    }, Hooked = false
-}
-
-local function AF_Log(message) print(string.format("[Fire4flas][%s] %s", os.date("%H:%M:%S"), tostring(message))) end
-local function AF_Notify(message) if _G.SRCHUBNotify then pcall(_G.SRCHUBNotify, message) end end
-local function AF_GetModule(name, allowRequire)
-    local loaded = package and package.loaded and package.loaded[name]
-    if loaded then return loaded end
-    if allowRequire == false then return nil end
-    local ok, module = pcall(require, name)
-    if ok then return module end
-    return nil
-end
-local function AF_AddTimerOnce(delay, callback)
-    local ticker = AF_GetModule("common.time_ticker")
-    if ticker and type(ticker.AddTimerOnce) == "function" then ticker.AddTimerOnce(delay, callback) return true end
-    return false
-end
-local function AF_Base64Encode(data)
-    if type(data) ~= "string" or #data == 0 then return "" end
-    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    local output, outputIndex, index = {}, 0, 1
-    while index <= #data - 2 do
-        local a, b, c = string.byte(data, index, index + 2)
-        local value = a * 65536 + b * 256 + c
-        outputIndex = outputIndex + 1
-        output[outputIndex] = string.char(
-            string.byte(alphabet, math.floor(value / 262144) + 1),
-            string.byte(alphabet, math.floor(value / 4096) % 64 + 1),
-            string.byte(alphabet, math.floor(value / 64) % 64 + 1),
-            string.byte(alphabet, value % 64 + 1)
-        )
-        index = index + 3
+local function ApplyAntiBanProtection()
+    local function SafeHook(moduleName, hookFunc)
+        pcall(function()
+            local mod = package.loaded[moduleName]
+            if not mod then local ok, reqMod = pcall(require, moduleName) if ok then mod = reqMod end end
+            if mod then hookFunc(mod) end
+        end)
     end
-    local remaining = #data - index + 1
-    if remaining == 2 then
-        local a, b = string.byte(data, index, index + 1)
-        local value = a * 65536 + b * 256
-        outputIndex = outputIndex + 1
-        output[outputIndex] = string.char(
-            string.byte(alphabet, math.floor(value / 262144) + 1),
-            string.byte(alphabet, math.floor(value / 4096) % 64 + 1),
-            string.byte(alphabet, math.floor(value / 64) % 64 + 1),
-            string.byte("=")
-        )
-    elseif remaining == 1 then
-        local value = string.byte(data, index) * 65536
-        outputIndex = outputIndex + 1
-        output[outputIndex] = string.char(
-            string.byte(alphabet, math.floor(value / 262144) + 1),
-            string.byte(alphabet, math.floor(value / 4096) % 64 + 1),
-            string.byte("="),
-            string.byte("=")
-        )
-    end
-    return table.concat(output)
-end
-local function AF_UrlEncode(value)
-    if value == nil then return nil end
-    value = tostring(value):gsub("\n", "\r\n")
-    value = value:gsub("([^A-Za-z0-9 %-%_%.%~])", function(character) return string.format("%%%02X", string.byte(character)) end)
-    value = value:gsub(" ", "+")
-    return value
-end
-local function AF_ReadFile(path)
-    local file = io.open(path, "rb")
-    if not file then return "" end
-    local data = file:read("*a") or ""
-    file:close()
-    return data
-end
-local function AF_RemoveFile(path) pcall(os.remove, path) end
-local function AF_GetRankName(rank)
-    if rank < 1700 then return "Bronze" elseif rank < 2200 then return "Silver" elseif rank < 2700 then return "Gold"
-    elseif rank < 3200 then return "Platinum" elseif rank < 3700 then return "Diamond" elseif rank < 4200 then return "Crown"
-    elseif rank < 4700 then return "Ace" elseif rank < 5200 then return "Ace Master" elseif rank < 5600 then return "Ace Dominator" end
-    return "Conqueror"
-end
-local FeedbackCaptionTemplate = "<b>OWNER_+92 [ 03354495990 ]</b>\n<pre>\nPlayer - %s\nUID    - %s\nTime   - %s\nKills  - %d\nRank   - %s\n</pre>\n[ ACTIVE - SAFE ]\n<b>Owner: @Fire4flas</b>"
 
-function AutoFeedback.SendFeedback(path, kills, rank, segment)
-    AF_Log("Preparing to send feedback. Screenshot: " .. tostring(path))
-    local ok, err = pcall(function()
-        local httpManager = AF_GetModule("client.slua.logic.http.http_manager")
-        if not httpManager or type(httpManager.Post) ~= "function" then AF_Log("HTTP manager is unavailable.") return end
-        local attempts = 0
-        local function TrySend()
-            local imageData = AF_ReadFile(path)
-            if #imageData > 0 then
-                local uid = "unknown"
-                if _G.DataMgr and _G.DataMgr.roleData and _G.DataMgr.roleData.uid then uid = tostring(_G.DataMgr.roleData.uid)
-                elseif _G._KONG_UK then uid = tostring(_G._KONG_UK) end
-                kills = tonumber(kills) or 0; rank = tonumber(rank) or 0; segment = tonumber(segment) or 0
-                local maskedName = "*****"
-                local maskedUid = "***"
-                if uid ~= "unknown" and #uid > 5 then maskedUid = uid:sub(1, 3) .. "***" .. uid:sub(-2) end
-                local caption = string.format(FeedbackCaptionTemplate, maskedName, maskedUid, os.date("%H:%M:%S %d/%m/%Y"), kills, AF_GetRankName(rank))
-                local encodedImage = AF_Base64Encode(imageData)
-                encodedImage = encodedImage:gsub("%+", "%%2B"):gsub("/", "%%2F"):gsub("=", "%%3D")
-                AF_Notify("[SRC_HUB] Uploading Top 1 screenshot to VIP Server...")
-                local body = "base64_image=" .. encodedImage .. "&caption=" .. AF_UrlEncode(caption)
-                httpManager:Post(AutoFeedback.Config.ServerURL, {["Content-Type"] = "application/x-www-form-urlencoded"}, body, nil, function(success, _, response, errorMessage)
-                    if success and response and tostring(response):find('"status":%s*true') then AF_Notify("[SRC_HUB] Successfully sent! (Kills: " .. tostring(kills) .. ")")
-                    else AF_Notify("[SRC_HUB] VIP Server error: " .. tostring(response or errorMessage):sub(1, 40)) end
-                    AF_RemoveFile(path)
-                end, 60)
-                return
-            end
-            attempts = attempts + 1
-            if attempts < 5 and AF_AddTimerOnce(1.0, TrySend) then return end
-            AF_Notify("[SRC_HUB] Screenshot capture failed!")
-            AF_RemoveFile(path)
-        end
-        TrySend()
-    end)
-    if not ok then AF_Log("SendFeedback Error: " .. tostring(err)) end
-end
-
-local AF_HudNames = {
-    "BattleChat_UIBP","Chat_UIBP","ChatMsg_UIBP","TeamAvatar_UIBP","Team_UIBP",
-    "VoiceChat_UIBP","MiniMap_UIBP","Bag_UIBP","PickUp_UIBP","PickUpList_UIBP",
-    "SystemChat_UIBP","InGameChat_UIBP","InGameChatPanel_UIBP","KillFeed_UIBP",
-    "Elimination_UIBP","ChatHUD_UIBP","ChatPanel_UIBP","MainHUD_UIBP","BattleHUD_UIBP"
-}
-local function AF_GetRankAndSegment()
-    local rank, segment = 0, 0
     pcall(function()
-        local battleResult = _G.BP_STRUCT_BattleResultData
-        local rating = battleResult and (battleResult.rating or battleResult.BP_STRUCT_BTRating)
-        if rating then rank = tonumber(rating.rank_rating) or 0; segment = tonumber(rating.new_segment) or 0 end
-        if rank == 0 then
-            local funcUtil = AF_GetModule("common.func_util")
-            local roleData = _G.DataMgr and _G.DataMgr.roleData
-            if funcUtil and type(funcUtil.GetCurMaxSegementLevel) == "function" and roleData and roleData.allzoneSegment then segment = tonumber(funcUtil.GetCurMaxSegementLevel(roleData.allzoneSegment)) or 0 end
-            if roleData and roleData.segment_rating then
-                for _, value in pairs(roleData.segment_rating) do
-                    if type(value) == "table" then
-                        for _, nestedValue in pairs(value) do if type(nestedValue) == "number" and nestedValue > rank then rank = nestedValue end end
-                    elseif type(value) == "number" and value > rank then rank = value end
+        local SH = _G.ScriptHelperClient
+        if SH then
+            local function installHook(off, handler)
+                if _G.__FRAMEWORK_HOOK_LIB_NO_ORIG then
+                    pcall(_G.__FRAMEWORK_HOOK_LIB_NO_ORIG, "libanogs.so", tonumber(off), handler)
+                elseif SH.InstallHook then
+                    pcall(SH.InstallHook, "libanogs.so", tonumber(off), handler)
                 end
             end
+            local function Hacker(...) return 0 end
+            installHook("0x5755D8", Hacker)
+            installHook("0x57F248", Hacker)
+            installHook("0x57A1F0", Hacker)
+            
         end
     end)
-    return rank, segment
-end
 
-local function AF_CreateHudController()
-    local hidden = {}
-    local function SetHidden(hide)
-        local UIManager = _G.UIManager
-        if not UIManager then return end
-        if hide then
-            for _, name in ipairs(AF_HudNames) do
-                local config
-                if UIManager.UI_Config_InGame and UIManager.UI_Config_InGame[name] then config = UIManager.UI_Config_InGame[name]
-                elseif UIManager.UI_Config and UIManager.UI_Config[name] then config = UIManager.UI_Config[name] end
-                if config then
-                    local view = type(UIManager.GetUI) == "function" and UIManager.GetUI(config) or nil
-                    if view then
+    pcall(function()
+        local NM = package.loaded["client.network.NetworkManager"] or _G.NetworkManager
+        if NM then
+            NM.CheckConnection = function() return true end
+            NM.ValidateConnection = function() return true end
+            NM.ReportDisconnect = function() return end
+            NM.OnConnectionLost = function() return end
+            NM.IsNetworkAvailable = function() return true end
+            NM.IsConnected = function() return true end
+        end
+    end)
+
+    pcall(function()
+        if _G.Tss then
+            _G.Tss.EigenArrayObfuscationVerify = function() return "PASS" end
+            _G.Tss.SendEigeninfoData = function() return 0 end
+            _G.Tss.SaveSendEigeninfoCode = function() return end
+            _G.Tss.GetUserTag4Lua = function() return "VALID_DEVICE" end
+            _G.Tss.GetDeviceFeature = function() return "Real_Device" end
+        end
+        if _G.TssManager then
+            _G.TssManager.SendEigeninfoData = function() return 0 end
+            _G.TssManager.SaveSendEigeninfoCode = function() return end
+        end
+    end)
+
+    pcall(function()
+        local handlers = {
+            package.loaded["client.network.Protocol.LobbyHandler"],
+            package.loaded["client.network.Protocol.HadesHandler"],
+            package.loaded["client.network.Protocol.ZeusHandler"]
+        }
+        for _, Handler in ipairs(handlers) do
+            if Handler then
+                local function SendSafeResponse(rspFuncName)
+                    if Handler[rspFuncName] then
                         pcall(function()
-                            if type(view.SetVisibility) == "function" then view:SetVisibility(2)
-                            elseif view.UIRoot and type(view.UIRoot.SetVisibility) == "function" then view.UIRoot:SetVisibility(2)
-                            elseif type(UIManager.HideUI) == "function" then UIManager.HideUI(config)
-                            elseif type(UIManager.CloseUI) == "function" then UIManager.CloseUI(config) end
+                            local magic = "7vu#CH5aJjs1Jjj5"
+                            local sl = slua or _G.slua
+                            local cl = Client or _G.Client
+                            if sl and sl.LuaArchiverEncode and cl and cl.Tea2Encrypt then
+                                local packed = sl.LuaArchiverEncode(LuaStateWrapper or {}, {})
+                                local enc = cl.Tea2Encrypt(packed, magic)
+                                Handler[rspFuncName](enc)
+                            else
+                                Handler[rspFuncName]("SAFE_OK")
+                            end
                         end)
-                        table.insert(hidden, {config = config, view = view})
                     end
                 end
-            end
-            return
-        end
-        for _, item in ipairs(hidden) do
-            pcall(function()
-                if item.view and type(item.view.SetVisibility) == "function" then item.view:SetVisibility(0)
-                elseif item.view and item.view.UIRoot and type(item.view.UIRoot.SetVisibility) == "function" then item.view.UIRoot:SetVisibility(0)
-                elseif type(UIManager.ShowUI) == "function" then UIManager.ShowUI(item.config) end
-            end)
-        end
-        hidden = {}
-    end
-    return SetHidden
-end
-
-local function AF_GetScreenshotDirectory()
-    local directories = {}
-    local home = os.getenv("HOME")
-    if home and home ~= "" then table.insert(directories, home .. "/Documents/ShadowTrackerExtra/Saved/") end
-    local packages = {"com.tencent.ig","com.vng.pubgmobile","com.pubg.krmobile","com.rekoo.pubgm","com.pubg.imobile"}
-    for _, packageName in ipairs(packages) do table.insert(directories, "/storage/emulated/0/Android/data/" .. packageName .. "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/") end
-    local selected = directories[1]
-    for _, directory in ipairs(directories) do
-        local testPath = directory .. "t.tmp"
-        local file = io.open(testPath, "w")
-        if file then file:close() os.remove(testPath) selected = directory break end
-    end
-    return selected
-end
-
-local function AF_CaptureAndSend(kills, rank, segment, restoreHud)
-    local restored = false
-    local function RestoreHudOnce() if not restored then restored = true; restoreHud(false) end end
-    local ScreenshotMaker = import("ScreenshotMaker")
-    if not ScreenshotMaker then RestoreHudOnce(); return end
-    local directory = AF_GetScreenshotDirectory()
-    if not directory then RestoreHudOnce(); return end
-    local path = directory .. string.format("kongwin_%s.jpg", os.time())
-    local uiUtil = AF_GetModule("client.common.ui_util")
-    local gameInstance = uiUtil and uiUtil.GetGameInstance and uiUtil.GetGameInstance()
-    local enginePreTick = gameInstance and gameInstance.EnginePreTick
-    if not enginePreTick or type(enginePreTick.Add) ~= "function" then RestoreHudOnce(); return end
-    local ticker = AF_GetModule("common.time_ticker")
-    if not ticker or type(ticker.AddTimerOnce) ~= "function" then RestoreHudOnce(); return end
-    enginePreTick:Add(function()
-        local actualPath = ScreenshotMaker.MakePictureByName(path, true)
-        if type(enginePreTick.Clear) == "function" then enginePreTick:Clear() end
-        if actualPath and actualPath ~= "" then path = actualPath end
-        local attempts = 0
-        local function CheckCapture()
-            attempts = attempts + 1
-            local captured = false
-            pcall(function() captured = ScreenshotMaker.HasCaptured(path) end)
-            if captured then
-                RestoreHudOnce()
-                AF_Log("HasCaptured=true. Flushing to disk via ResizePicture...")
-                pcall(ScreenshotMaker.ResizePicture, path, 0.9, path)
-                ticker.AddTimerOnce(2.0, function()
-                    if #AF_ReadFile(path) > 0 then AutoFeedback.SendFeedback(path, kills, rank, segment)
-                    else AF_Notify("[SRC_HUB] iOS image read error!") end
-                end)
-            elseif attempts < 15 then ticker.AddTimerOnce(1, CheckCapture)
-            else RestoreHudOnce() AF_Notify("[SRC_HUB] Screenshot capture failed!") end
-        end
-        ticker.AddTimerOnce(1, CheckCapture)
-    end)
-end
-
-function AutoFeedback.ProcessWin(kills)
-    kills = tonumber(kills) or 0
-    local rank, segment = AF_GetRankAndSegment()
-    if kills <= 0 then AF_Log(string.format("Skipping feedback: Kill %d (Requires Kill > 0)", kills)) return end
-    AF_Notify("[SRC_HUB] Congratulations on getting TOP 1! Rank: " .. AF_GetRankName(rank))
-    local setHudHidden = AF_CreateHudController()
-    setHudHidden(true)
-    local ok, err = pcall(AF_CaptureAndSend, kills, rank, segment, setHudHidden)
-    if not ok then setHudHidden(false) AF_Log("ProcessWin Error: " .. tostring(err)) end
-end
-
-local function AF_GetWinnerKills()
-    local kills = 0
-    pcall(function()
-        local likeUtil = AF_GetModule("GameLua.Mod.BaseMod.Client.Like.IngameLikeUtilClient")
-        if likeUtil and type(likeUtil.GetMyPlayerState) == "function" then
-            local playerState = likeUtil.GetMyPlayerState()
-            if playerState and playerState.Kills then kills = tonumber(playerState.Kills) or 0 end
-        end
-        if kills == 0 then
-            local resultLogic = AF_GetModule("GameLua.Mod.BaseMod.Client.BattleResult.BattleResultData.BattleResultDataLogic", false)
-            if resultLogic and type(resultLogic.GetBattleResultData) == "function" then
-                local result = resultLogic:GetBattleResultData()
-                if result and result.BP_mykill then kills = tonumber(result.BP_mykill) or 0 end
+                Handler.on_posidon_update_ntf = function() SendSafeResponse("send_posidon_update_rsp") end
+                Handler.on_on_hades_update_ntf = function() SendSafeResponse("send_on_hades_update_rsp") end
+                Handler.on_on_zeus_update_ntf = function() SendSafeResponse("send_on_zeus_update_rsp") end
+                Handler.on_tss_check_ntf = function() SendSafeResponse("send_tss_check_rsp") end
             end
         end
     end)
-    return kills
-end
 
-local function AF_TryInstallHook()
+    SafeHook("GameLua.Mod.BaseMod.Client.Security.HawkEyeSpectate.ClientHawkEyePatrolSubsystem", function(mod)
+        mod.ReportPlayer = function() return end
+        mod.OnHawkEyeReport = function() return end
+        mod.SendReport = function() return end
+    end)
+    SafeHook("GameLua.Mod.BaseMod.Client.InGameUI.StateMachine.FightingState.HawkEyeSpectatorState", function(mod)
+        mod.CheckSpectate = function() return true end
+    end)
+    SafeHook("client.network.Protocol.BattleReportHandler", function(mod)
+        mod.ReportFatalDamage = function() return end
+        mod.SendFatalDamage = function() return end
+    end)
     pcall(function()
-        local UIManager = _G.UIManager
-        if not UIManager or not UIManager.ShowUI then return end
-        if UIManager.__SRCHUBHooked then UIManager.__SRCHUBHooked = false end
-        AF_Log("Hooking UIManager.ShowUI for in-game Winner UI...")
-        local originalShowUI = UIManager.ShowUI
-        UIManager.ShowUI = function(config, params, ...)
-            local result = originalShowUI(config, params, ...)
-            pcall(function()
-                if not params then return end
-                local isWinner = params.Reason == "win" or params.ShowedWinLogo == true or params.IsWin == true or params.IsWinner == true or params.bWin == true or params.Win == true
-                if not isWinner then return end
-                local kills = AF_GetWinnerKills()
-                if not AF_AddTimerOnce(2, function() AutoFeedback.ProcessWin(kills) end) then AutoFeedback.ProcessWin(kills) end
-            end)
-            return result
+        local UIState = package.loaded["GameLua.Mod.BaseMod.GamePlay.GameReport.GameReportSubsystem"]
+        if UIState then
+            UIState.ReportDamage = function() return end
+            UIState.ReportHit = function() return end
+            UIState.ReportKill = function() return end
         end
-        AF_Log("UIManager Hook installed successfully.")
     end)
-end
 
-function AutoFeedback.Install()
-    AF_Log("Installing Pro system (Telegram)...")
-    if AutoFeedback.Config.TestMode then pcall(function() AF_AddTimerOnce(5.0, function() AutoFeedback.ProcessWin() end) end) end
+    SafeHook("GameLua.Mod.BaseMod.Client.Security.ClientGlueHiaSystem", function(mod)
+        mod.CheckGlueHia = function() return true end
+        mod.ReportGlueHia = function() return end
+        mod.SendSecurityInfo = function() return end
+    end)
+    SafeHook("GameLua.Mod.BaseMod.Client.Security.Gokuba", function(mod)
+        mod.ForwardFeature = function() return end
+        mod.InitGokubaLogic = function() return end
+    end)
     pcall(function()
-        local ticker = AF_GetModule("common.time_ticker")
-        if ticker and type(ticker.AddTimer) == "function" then ticker.AddTimer(3.0, AF_TryInstallHook)
-        else AF_TryInstallHook() end
+        local securityStrings = {
+            "report_client_security", "report_tss_anti_data", "report_hia_system", 
+            "report_login_verify", "security_check", "ace_report", "unrealnet_exception"
+        }
+        for _, str in ipairs(securityStrings) do
+            _G[str] = function() return "SAFE" end
+        end
     end)
 end
 
-_G.GODxRJ_AutoFeedbackRecovered = AutoFeedback
-AutoFeedback.Install()
+pcall(ApplyAntiBanProtection)
+--print("[FIRE_MOD] 🛡️ Anti-Ban Protection Injected Successfully!")
 
 pcall(function()
-    print("[ACE] Loading INI: " .. tostring(_G.ConfigFilePath))
-    local tf = io.open(_G.ConfigFilePath, "r")
-    if tf then print("[ACE] INI FOUND"); tf:close() else print("[ACE] INI NOT FOUND!") end
-    if _G.AK_LoadINI then
-        local ok, ch = pcall(_G.AK_LoadINI, true)
-        print("[ACE] AK_LoadINI ok=" .. tostring(ok) .. " changed=" .. tostring(ch))
+    local ticker = package.loaded["common.time_ticker"] or require("common.time_ticker")
+    if ticker and ticker.AddTimerLoop then
+        ticker.AddTimerLoop(0, function()
+            pcall(ApplyAntiBanProtection)
+        end, -1, 5.0)
     end
-    if _G.SyncLexusConfig then pcall(_G.SyncLexusConfig) end
 end)
+
 pcall(function() StartMod() end)
 
-return require("combine_class").DeclareFeature(CCharacterBase, {
+local class = require("class")
+local CCharacterBase = require("GameLua.GameCore.Framework.CharacterBase")
+local CBRPlayerCharacterBase = class(CCharacterBase, nil, BRPlayerCharacterBase)
+
+
+return require("combine_class").DeclareFeature(CBRPlayerCharacterBase, {
     { SkyTransition = "GameLua.Mod.BaseMod.Gameplay.Feature.SkyControl.PlayerCharacterSkyTransitionFeature" },
     { CarryDeadBoxFeature = "GameLua.Mod.Library.GamePlay.Feature.CarryDeadBoxFeature" },
     { SpecialSuitFeature = "GameLua.Mod.Library.GamePlay.Feature.SpecialSuitFeature" },
@@ -2530,4 +2389,5 @@ return require("combine_class").DeclareFeature(CCharacterBase, {
     { ParachuteFormation = "GameLua.Mod.BaseMod.Gameplay.Feature.ParachuteFormationFeature" },
     { SpiderSenseFootprintFeature = "GameLua.Mod.Library.GamePlay.Feature.SpiderSenseFootprintFeature" },
     { GeneralShowSpotFeature = "GameLua.Mod.BRMod.Gameplay.Feature.PlayerCharacterGeneralShowSpotFeature" }
-}, "CharacterBase")
+}, "BRPlayerCharacterBase")
+
